@@ -32,6 +32,13 @@ def says_yes(text):  # code check, so the AI cannot decide this by itself
     words = re.findall(r"[a-z]+", text.lower())
     return 0 < len(words) <= 6 and all(w in YES for w in words)
 
+VAGUE = {"something", "anything", "nice", "good", "tasty", "food", "surprise", "me", "i", "want",
+         "order", "get", "some", "please", "make", "it", "two"}
+
+def is_vague(text):  # no food, taste or price in it, so ask instead of guessing
+    words = re.findall(r"[a-z0-9]+", text.lower())
+    return bool(words) and all(w in VAGUE for w in words)
+
 async def llm(contents, tools, system=SYSTEM):
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent"
     body = {"systemInstruction": {"parts": [{"text": system}]}, "contents": contents,
@@ -63,6 +70,11 @@ async def agent(message, token, user_id):
     waiting = pending.pop(user_id, None)  # preview shown in the previous turn
     turns = history.get(user_id, [])
     turn = [{"role": "user", "parts": [{"text": message}]}]
+    if not turns and is_vague(message):  # only for the first message of a chat
+        question = "Sure! What are you in the mood for, for example biryani, dosa or a dessert?"
+        history[user_id] = [turn + [{"role": "model", "parts": [{"text": question}]}]]
+        yield {"type": "text", "text": question}
+        return
     async with httpx2.AsyncClient(headers={"Authorization": "Bearer " + token}, timeout=60) as h:
         async with streamable_http_client(url, http_client=h) as streams:
             async with ClientSession(streams[0], streams[1]) as mcp:  # same MCP tools as Claude
@@ -141,7 +153,8 @@ async def chat(body: Message, authorization: str = Header("")):
             while getattr(e, "exceptions", None):  # MCP wraps errors in a group, open it
                 e = e.exceptions[0]
             print("chat error", repr(e))
-            text = str(e) if isinstance(e, RuntimeError) else "Something went wrong. Please try again."
+            text = (str(e) if isinstance(e, RuntimeError)
+                    else f"Something went wrong ({type(e).__name__}). Please try again.")
             yield json.dumps({"type": "text", "text": text}) + "\n"
 
     return StreamingResponse(stream(), media_type="application/x-ndjson")
