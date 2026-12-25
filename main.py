@@ -4,6 +4,8 @@ from db import Session, Restaurant
 app = FastAPI()  # mana web server
 from auth import router
 app.include_router(router)
+from shop import router as shop_router
+app.include_router(shop_router)
 @app.get("/")
 def home():
     return {"message": "Twiggy Genie is running"}
