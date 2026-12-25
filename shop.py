@@ -63,7 +63,8 @@ def dish_info(d):
     return {"dish_id": d.id, "name": d.name, "price": d.price, "veg_type": d.veg_type,
             "spice_level": d.spice_level, "allergens": d.allergens, "rating": d.rating}
 
-def search_restaurants(s, user, cuisine=None, max_price=None, min_rating=0, max_eta=None, min_spice=0):
+def search_restaurants(s, user, cuisine=None, max_price=None, min_rating=0, max_eta=None, min_spice=0, dish=None):
+    words = (dish or "").lower().split()
     out = []
     for r in s.query(Restaurant).filter_by(city=user.city):
         if not is_open(r) or r.rating < min_rating or (cuisine and r.cuisine.lower() != cuisine.lower()):
@@ -72,6 +73,8 @@ def search_restaurants(s, user, cuisine=None, max_price=None, min_rating=0, max_
         dishes = []
         for d in s.query(Dish).filter_by(restaurant_id=r.id):
             eta = d.prep_minutes + travel
+            if not all(w in d.name.lower() for w in words):
+                continue
             if unsafe(d, user) or d.spice_level < min_spice or (max_price and d.price > max_price) or (max_eta and eta > max_eta):
                 continue
             dishes.append({**dish_info(d), "eta_minutes": eta})
@@ -182,8 +185,8 @@ def run(fn, authorization, *args):
 
 @router.get("/search")
 def api_search(cuisine: str | None = None, max_price: int | None = None, min_rating: float = 0,
-               max_eta: int | None = None, min_spice: int = 0, authorization: str = Header("")):
-    return run(search_restaurants, authorization, cuisine, max_price, min_rating, max_eta, min_spice)
+               max_eta: int | None = None, min_spice: int = 0, dish: str | None = None, authorization: str = Header("")):
+    return run(search_restaurants, authorization, cuisine, max_price, min_rating, max_eta, min_spice, dish)
 
 @router.get("/menu/{restaurant_id}")
 def api_menu(restaurant_id: str, authorization: str = Header("")):

@@ -64,9 +64,11 @@ def run(ctx: Context, fn, *args):  # find the user from the bearer token, then c
 
 @mcp.tool()
 def search_restaurants(ctx: Context, cuisine: str | None = None, max_price: int | None = None,
-                       min_rating: float = 0, max_eta: int | None = None, min_spice: int = 0) -> list[FoundRestaurant]:
-    """Find open restaurants with dishes safe for the user. min_spice is 0-5, max_eta is minutes."""
-    return run(ctx, shop.search_restaurants, cuisine, max_price, min_rating, max_eta, min_spice)
+                       min_rating: float = 0, max_eta: int | None = None, min_spice: int = 0,
+                       dish: str | None = None) -> list[FoundRestaurant]:
+    """Find open restaurants with dishes safe for the user. Use dish for a food name such as biryani or
+    noodles. cuisine is only a type like South Indian. min_spice is 0-5, max_eta is minutes."""
+    return run(ctx, shop.search_restaurants, cuisine, max_price, min_rating, max_eta, min_spice, dish)
 
 @mcp.tool()
 def get_menu(ctx: Context, restaurant_id: str) -> list[Dish]:

@@ -27,9 +27,9 @@ def says_yes(text):  # code check, so the AI cannot decide this by itself
     words = re.findall(r"[a-z]+", text.lower())
     return 0 < len(words) <= 6 and all(w in YES for w in words)
 
-async def llm(contents, tools):
+async def llm(contents, tools, system=SYSTEM):
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent"
-    body = {"systemInstruction": {"parts": [{"text": SYSTEM}]}, "contents": contents,
+    body = {"systemInstruction": {"parts": [{"text": system}]}, "contents": contents,
             "tools": [{"functionDeclarations": tools}]}
     async with httpx.AsyncClient(timeout=60) as h:
         r = await h.post(url, json=body, headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]})
@@ -40,6 +40,10 @@ async def llm(contents, tools):
     return r.json()["candidates"][0]["content"]
 
 async def agent(message, token, user_id):
+    with Session() as s:
+        u = current_user(s, token)
+        system = (SYSTEM + f"\nUser profile: diet {u.diet}, allergens {u.allergens}, city {u.city}, budget Rs {u.budget}. "
+                  "If they ask for food their diet or allergy does not allow, say that is the reason.")
     url = f"http://127.0.0.1:{os.environ.get('PORT', '8000')}/mcp"
     waiting = pending.pop(user_id, None)  # preview shown in the previous turn
     turns = history.get(user_id, [])
@@ -51,7 +55,7 @@ async def agent(message, token, user_id):
                 tools = [{"name": t.name, "description": t.description, "parametersJsonSchema": t.input_schema}
                          for t in (await mcp.list_tools()).tools]
                 for _ in range(8):
-                    reply = await llm([c for t in turns for c in t] + turn, tools)
+                    reply = await llm([c for t in turns for c in t] + turn, tools, system)
                     turn.append(reply)
                     parts = reply.get("parts", [])
                     calls = [p["functionCall"] for p in parts if "functionCall" in p]
