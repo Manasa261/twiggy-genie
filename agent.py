@@ -43,9 +43,15 @@ async def llm(contents, tools, system=SYSTEM):
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent"
     body = {"systemInstruction": {"parts": [{"text": system}]}, "contents": contents,
             "tools": [{"functionDeclarations": tools}]}
-    async with httpx.AsyncClient(timeout=60) as h:
+    async with httpx.AsyncClient(timeout=45) as h:  # per try
         for attempt in range(3):  # wait and retry when the AI is busy
-            r = await h.post(url, json=body, headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]})
+            try:
+                r = await h.post(url, json=body, headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]})
+            except httpx.TimeoutException:
+                print("Gemini timeout, attempt", attempt + 1)
+                if attempt == 2:
+                    raise RuntimeError("AI error: the AI took too long, please try again")
+                continue
             if r.status_code not in (429, 500, 503) or attempt == 2:
                 break
             await asyncio.sleep(15)
