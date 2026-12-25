@@ -1,4 +1,4 @@
-import math, secrets
+import math, re, secrets
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Header, HTTPException
 from sqlalchemy import JSON, update
@@ -63,8 +63,14 @@ def dish_info(d):
     return {"dish_id": d.id, "name": d.name, "price": d.price, "veg_type": d.veg_type,
             "spice_level": d.spice_level, "allergens": d.allergens, "rating": d.rating}
 
+# the diet and allergy filters already handle these words, so they are not dish or cuisine names
+IGNORE = {"jain", "veg", "vegetarian", "nonveg", "eggetarian", "gluten", "dairy", "free",
+          "food", "meal", "lunch", "dinner", "light"}
+
 def search_restaurants(s, user, cuisine=None, max_price=None, min_rating=0, max_eta=None, min_spice=0, dish=None):
-    words = (dish or "").lower().split()
+    words = [w for w in re.findall(r"[a-z]+", (dish or "").lower()) if w not in IGNORE]
+    if cuisine and all(w in IGNORE for w in re.findall(r"[a-z]+", cuisine.lower())):
+        cuisine = None
     out = []
     for r in s.query(Restaurant).filter_by(city=user.city):
         if not is_open(r) or r.rating < min_rating or (cuisine and r.cuisine.lower() != cuisine.lower()):
