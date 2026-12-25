@@ -2,11 +2,13 @@ from fastapi import FastAPI
 from db import Session, Restaurant
 from auth import router
 from shop import router as shop_router
+from agent import router as agent_router
 from mcp_server import attach
 
 app = FastAPI()  # our web server
 app.include_router(router)
 app.include_router(shop_router)
+app.include_router(agent_router)
 
 @app.get("/")
 def home():

@@ -1,0 +1,77 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twiggy Genie</title>
+<style>
+body{font-family:sans-serif;max-width:900px;margin:auto;padding:12px;background:#fff;color:#222}
+input,select,button{padding:8px;margin:3px;font-size:15px}
+#app{display:none;gap:12px;flex-wrap:wrap}
+#left{flex:2;min-width:280px}
+#cart{flex:1;min-width:220px;border:1px solid #ddd;border-radius:8px;padding:10px;white-space:pre-wrap}
+#log{height:60vh;overflow:auto;border:1px solid #ddd;border-radius:8px;padding:10px}
+.me{text-align:right;color:#c45100}.bot{white-space:pre-wrap}.tool{color:#666;font:12px monospace}
+</style>
+<h2>Twiggy Genie</h2>
+<div id="auth">
+  <input id="email" placeholder="email"><input id="password" type="password" placeholder="password (6+)">
+  <button onclick="enter('/login')">Log in</button>
+  <p>New user? Fill this too:</p>
+  <select id="diet"><option>veg</option><option>jain</option><option>eggetarian</option><option>nonveg</option></select>
+  <select id="city"><option>Hyderabad</option><option>Bengaluru</option><option>Mumbai</option><option>Delhi</option><option>Pune</option><option>Chennai</option></select>
+  <input id="allergens" placeholder="allergens: peanut, dairy"><input id="budget" type="number" value="500">
+  <button onclick="enter('/signup')">Sign up</button>
+  <p id="error"></p>
+</div>
+<div id="app">
+  <div id="left"><div id="log"></div>
+    <input id="msg" placeholder="something spicy under 300" style="width:70%"><button id="send" onclick="send()">Send</button></div>
+  <div id="cart"></div>
+</div>
+<script>
+let token = "";
+const $ = id => document.getElementById(id);
+function add(cls, text) {
+  const d = document.createElement("div");
+  d.className = cls; d.textContent = text;
+  $("log").appendChild(d); $("log").scrollTop = $("log").scrollHeight;
+}
+async function enter(path) {
+  const body = {email: $("email").value, password: $("password").value};
+  if (path === "/signup") Object.assign(body, {diet: $("diet").value, city: $("city").value,
+    budget: Number($("budget").value), allergens: $("allergens").value.split(",").map(a => a.trim()).filter(a => a)});
+  const r = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  if (!r.ok) { $("error").textContent = "Failed: " + JSON.stringify((await r.json()).detail); return; }
+  token = (await r.json()).token;
+  $("auth").style.display = "none"; $("app").style.display = "flex"; cart();
+}
+async function cart() {
+  const r = await fetch("/cart", {headers: {Authorization: "Bearer " + token}});
+  const c = await r.json();
+  $("cart").textContent = "Cart\n\n" + c.items.map(i => i.qty + " x " + i.name + "  ₹" + i.price * i.qty).join("\n")
+    + "\n\nTotal: ₹" + c.total;
+}
+async function send() {
+  const message = $("msg").value.trim();
+  if (!message || $("send").disabled) return;
+  $("msg").value = ""; $("send").disabled = true; add("me", message);
+  try {
+    const r = await fetch("/chat", {method: "POST", body: JSON.stringify({message}),
+      headers: {"Content-Type": "application/json", Authorization: "Bearer " + token}});
+    const reader = r.body.getReader(), decoder = new TextDecoder();
+    let buffer = "";
+    while (true) {
+      const {value, done} = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, {stream: true});
+      const lines = buffer.split("\n"); buffer = lines.pop();
+      for (const line of lines) {
+        const e = JSON.parse(line);
+        if (e.type === "tool") add("tool", "→ " + e.name + " " + JSON.stringify(e.args));
+        else if (e.type === "result") { add("tool", "← " + JSON.stringify(e.output).slice(0, 150)); cart(); }
+        else add("bot", e.text);
+      }
+    }
+  } catch (err) { add("bot", "Network error. Try again."); }
+  $("send").disabled = false; cart();
+}
+$("msg").addEventListener("keydown", e => { if (e.key === "Enter") send(); });
+</script>

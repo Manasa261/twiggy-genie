@@ -4,3 +4,5 @@ sqlalchemy
 psycopg[binary]
 python-dotenv
 mcp==2.4.1
+httpx
+httpx2
