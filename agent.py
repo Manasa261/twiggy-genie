@@ -37,7 +37,10 @@ async def llm(contents, tools, system=SYSTEM):
         print("Gemini error", r.status_code, r.text[:500])
         raise RuntimeError("AI limit reached, try again in a minute" if r.status_code == 429
                            else f"AI error {r.status_code}")
-    return r.json()["candidates"][0]["content"]
+    data = r.json()
+    content = data["candidates"][0]["content"]
+    content["usage"] = data.get("usageMetadata", {})  # token counts, for cost
+    return content
 
 async def agent(message, token, user_id):
     with Session() as s:
@@ -54,8 +57,12 @@ async def agent(message, token, user_id):
                 await mcp.initialize()
                 tools = [{"name": t.name, "description": t.description, "parametersJsonSchema": t.input_schema}
                          for t in (await mcp.list_tools()).tools]
+                used_in = used_out = 0
                 for _ in range(8):
                     reply = await llm([c for t in turns for c in t] + turn, tools, system)
+                    usage = reply.pop("usage", {})
+                    used_in += usage.get("promptTokenCount", 0)
+                    used_out += usage.get("candidatesTokenCount", 0) + usage.get("thoughtsTokenCount", 0)
                     turn.append(reply)
                     parts = reply.get("parts", [])
                     calls = [p["functionCall"] for p in parts if "functionCall" in p]
@@ -63,7 +70,8 @@ async def agent(message, token, user_id):
                         history[user_id] = (turns + [turn])[-6:]
                         if waiting and waiting.get("asked"):
                             pending.setdefault(user_id, waiting)  # still needs the second yes
-                        yield {"type": "text", "text": "".join(p.get("text", "") for p in parts)}
+                        yield {"type": "text", "text": "".join(p.get("text", "") for p in parts),
+                               "tokens_in": used_in, "tokens_out": used_out}
                         return
                     answers = []
                     for call in calls:
