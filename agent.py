@@ -141,6 +141,8 @@ async def agent(message, token, user_id):
 class Message(BaseModel):
     message: str
 
+@router.get("/login")
+@router.get("/signup")
 @router.get("/chat")
 def chat_page():
     return FileResponse("chat.html")
