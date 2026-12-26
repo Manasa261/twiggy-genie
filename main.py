@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from fastapi.responses import RedirectResponse
 from db import Session, Restaurant
 from auth import router
 from shop import router as shop_router
@@ -12,7 +13,7 @@ app.include_router(agent_router)
 
 @app.get("/")
 def home():
-    return {"message": "Twiggy Genie is running"}
+    return RedirectResponse("/chat")  # the base link opens the app
 
 @app.get("/restaurants")
 def restaurants(city: str):
