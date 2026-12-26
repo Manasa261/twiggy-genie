@@ -43,8 +43,24 @@ def is_open(r):
     inside = start <= t < end if start < end else (t >= start or t < end)
     return r.is_open and inside
 
+# everyday words people type, mapped to the dataset's allergen names
+ALIASES = {"curd": "dairy", "milk": "dairy", "paneer": "dairy", "butter": "dairy", "cheese": "dairy",
+           "ghee": "dairy", "yogurt": "dairy", "lactose": "dairy", "wheat": "gluten", "maida": "gluten",
+           "soya": "soy", "groundnut": "peanut", "peanuts": "peanut", "nuts": "tree_nut", "cashew": "tree_nut",
+           "almond": "tree_nut", "tree nut": "tree_nut", "eggs": "egg", "prawn": "shellfish",
+           "prawns": "shellfish", "seafood": "shellfish"}
+
+def allergen_names(allergens):
+    names = set()
+    for a in allergens:
+        a = a.lower().strip().removeprefix("no ").strip()
+        names.add(ALIASES.get(a, a))
+        if a == "nuts":
+            names.add("peanut")
+    return names
+
 def unsafe(dish, user):  # guardrail: reason why this user must not eat it
-    bad = set(dish.allergens) & set(user.allergens)
+    bad = set(dish.allergens) & allergen_names(user.allergens)
     if bad:
         return "contains " + ", ".join(sorted(bad))
     allowed = {"veg": ["veg"], "jain": ["veg"], "eggetarian": ["veg", "egg"],
@@ -72,7 +88,10 @@ def search_restaurants(s, user, cuisine=None, max_price=None, min_rating=0, max_
     if cuisine and all(w in IGNORE for w in re.findall(r"[a-z]+", cuisine.lower())):
         cuisine = None
     out = []
-    for r in s.query(Restaurant).filter_by(city=user.city):
+    restaurants = s.query(Restaurant).filter_by(city=user.city).all()
+    if not any(is_open(r) for r in restaurants):
+        raise HTTPException(400, "All restaurants are closed now. Most open from 10 AM to 11 PM IST")
+    for r in restaurants:
         if not is_open(r) or r.rating < min_rating or (cuisine and r.cuisine.lower() != cuisine.lower()):
             continue
         travel = travel_minutes(s, r, user.city)
