@@ -106,6 +106,8 @@ async def agent(message, token, user_id):
                     answers = []
                     for call in calls:
                         name, args = call["name"], dict(call.get("args") or {})
+                        if name in ("track_order", "cancel_order") and args.get("order_id", "") not in message:
+                            args["order_id"] = ""  # use the latest order unless the user typed an id
                         yield {"type": "tool", "name": name, "args": args}
                         error = None
                         if name == "place_order":

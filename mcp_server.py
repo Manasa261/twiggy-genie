@@ -96,13 +96,13 @@ def place_order(ctx: Context, confirmation_id: str, confirm_high_value: bool = F
     return run(ctx, shop.place_order, confirmation_id, confirm_high_value)
 
 @mcp.tool()
-def track_order(ctx: Context, order_id: str) -> OrderStatus:
-    """Current status of an order."""
+def track_order(ctx: Context, order_id: str = "") -> OrderStatus:
+    """Current status of an order. Leave order_id empty for the latest order."""
     return run(ctx, shop.track_order, order_id)
 
 @mcp.tool()
-def cancel_order(ctx: Context, order_id: str) -> OrderStatus:
-    """Cancel an order that has not left the restaurant."""
+def cancel_order(ctx: Context, order_id: str = "") -> OrderStatus:
+    """Cancel an order that has not left the restaurant. Leave order_id empty for the latest order."""
     return run(ctx, shop.cancel_order, order_id)
 
 class RequireToken:  # 401 for /mcp without a valid token

@@ -188,8 +188,11 @@ def order_info(o):  # status simulator: moves forward with time
     return {"order_id": o.id, "status": "CANCELLED" if o.cancelled else status,
             "total": o.total, "items": o.items}
 
-def find_order(s, user, order_id):
-    o = s.get(Order, order_id)
+def find_order(s, user, order_id):  # no id means the latest order
+    if order_id:
+        o = s.get(Order, order_id)
+    else:
+        o = s.query(Order).filter_by(user_id=user.id).order_by(Order.created.desc()).first()
     if not o or o.user_id != user.id:
         raise HTTPException(404, "Order not found")
     return o
