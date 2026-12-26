@@ -55,6 +55,10 @@ What the evals found and what changed:
 - "jain food, gluten free" returned nothing although dishes exist: search now ignores diet words.
 - Slow AI replies stopped the run: calls are now retried.
 
+## Tested MCP client
+
+Connected with MCP Inspector (Streamable HTTP, bearer token) and listed all 8 tools.
+
 ## Known limits
 
 - Chat history is kept in memory and is lost when the server restarts.
